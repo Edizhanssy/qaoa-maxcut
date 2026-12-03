@@ -26,9 +26,9 @@ def brute_force(n, edges):
 
 def cost_diagonal(n, edges):
     cut_values = []
-    # going through all the bit strings
+    # going through all the bit strings (little-endian: node 1 = rightmost bit, like Qiskit)
     for i in range(2**n):
-        x = format(i, f'0{n}b')
+        x = format(i, f'0{n}b')[::-1]
         c = cut_value(x, edges)
         cut_values.append(c)
     return cut_values
@@ -44,8 +44,8 @@ n = 4
 assert brute_force(n, edges) == (4, ['0101', '1010'])
 assert brute_force(3, [(1, 2), (1, 3), (2, 3)]) == (2, ['001', '010', '011', '100', '101', '110'])
 
-print(cost_diagonal(3, [(1, 2), (1, 3), (2, 3)]))
-
+d = cost_diagonal(4, edges)
+print(sum(d) / len(d))
 
 
 
