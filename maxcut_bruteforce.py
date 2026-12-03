@@ -2,8 +2,10 @@
 def cut_value(x, edges):
     c = 0
     for i, j in edges:
-        #converting string to int
-        c += int(x[i-1]) + int(x[j-1]) - 2 * int(x[i-1]) * int(x[j-1])
+        zi = 1 - 2 * int(x[i-1])
+        zj = 1 - 2 * int(x[j-1])
+        z = zi * zj
+        c += (1 - z) // 2.0
     return c
 
 
@@ -22,6 +24,14 @@ def brute_force(n, edges):
 
     return best, best_all
 
+def cost_diagonal(n, edges):
+    cut_values = []
+    # going through all the bit strings
+    for i in range(2**n):
+        x = format(i, f'0{n}b')
+        c = cut_value(x, edges)
+        cut_values.append(c)
+    return cut_values
 
 #x = "0101"
 edges = [(1,2), (2,3), (3,4), (4,1), (1,3)]
@@ -34,7 +44,7 @@ n = 4
 assert brute_force(n, edges) == (4, ['0101', '1010'])
 assert brute_force(3, [(1, 2), (1, 3), (2, 3)]) == (2, ['001', '010', '011', '100', '101', '110'])
 
-
+print(cost_diagonal(3, [(1, 2), (1, 3), (2, 3)]))
 
 
 
