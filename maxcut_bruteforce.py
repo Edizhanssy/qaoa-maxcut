@@ -1,10 +1,9 @@
-def cut_value(x, edges):
 
+def cut_value(x, edges):
     c = 0
     for i, j in edges:
-        if x[i-1] != x[j-1]:
-            c += 1
-
+        #converting string to int
+        c += int(x[i-1]) + int(x[j-1]) - 2 * int(x[i-1]) * int(x[j-1])
     return c
 
 
