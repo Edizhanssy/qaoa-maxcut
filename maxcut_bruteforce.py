@@ -9,26 +9,19 @@ def cut_value(x, edges):
 
 
 def brute_force(n, edges):
-    #going through all the bitstrings
-    # storing a maximum value to return the best one via updating it
+    # Single pass: track the best cut value and all bitstrings achieving it
     best = 0
     best_all = []
     for i in range(2**n):
-        x = format(i, '0'+str(n)+'b')
+        x = format(i, f'0{n}b')
         c = cut_value(x, edges)
         if c > best:
             best = c
-
-    # going through all the bitstrings
-    # storing the best value for each bitstring
-    for i in range(2**n):
-        x = format(i, '0'+str(n)+'b')
-        c = cut_value(x, edges)
-        if best == c:
+            best_all = [x]
+        elif c == best:
             best_all.append(x)
 
     return best, best_all
-
 
 
 #x = "0101"
