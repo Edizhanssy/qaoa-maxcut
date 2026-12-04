@@ -7,6 +7,7 @@ from qiskit import transpile
 from qiskit.quantum_info import Operator
 from scipy.optimize import minimize
 from graph_partition import partition_diagonal
+from graph_partition import balanced_min_cut
 
 def pairs(n):
     edges = []
@@ -78,6 +79,21 @@ def optimize_partition(n, edges, P, layers, n_starts=20, seed=0):
 
     return best_f, (best_gammas, best_betas)
 
+def feasible_probability(probs, n):
+    # summing the probabilities of keys which has n//2 times 1
+    sum_prob = 0
+    for x in probs:
+        if x.count('1') == n//2:
+            sum_prob += probs[x]
+    return sum_prob
+
+def optimal_probability(probs, best_all):
+    # summing the probabilites on best_all
+    sum_prob = 0
+    for x in best_all:
+        sum_prob += probs.get(x[::-1], 0.0)
+    return sum_prob
+
 
 if __name__ == "__main__":
 
@@ -96,3 +112,12 @@ if __name__ == "__main__":
     print(partition_circuit(4, edges4, 2, [0.4], [0.3]).count_ops())
     print(optimize_partition(4, edges4, 2, 1)[0])
     print(optimize_partition(4, edges4, 2, 2)[0])
+    f, (gammas, betas) = optimize_partition(4, edges4, 2, 1)
+    probs = Statevector(partition_circuit(4, edges4, 2, gammas, betas)).probabilities_dict()
+    print(feasible_probability(probs, n))
+    best, best_all = balanced_min_cut(n, edges4)
+    print(optimal_probability(probs, best_all))
+
+
+
+
