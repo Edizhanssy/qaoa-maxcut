@@ -2,14 +2,14 @@
 
 A small learning project: QAOA for the MaxCut problem, with the circuit built gate by gate from the edge list in Qiskit and every result checked against a brute-force reference.
 
-**Status:** work in progress. Single-layer QAOA (p = 1) is done and validated; the optimizer loop and deeper circuits are next.
+**Status:** the core is done. QAOA with p = 1, 2, 3 layers, a multi-start optimizer loop, and a transpilation comparison, all on a 4-vertex test graph. Tests in a separate file and CI are next.
 
 ## What is in the repository
 
 | File | Contents |
 |---|---|
 | `maxcut_bruteforce.py` | `cut_value`, `brute_force`, `cost_diagonal`: the classical reference |
-| `circuit_qiskit.py` | `qaoa_circuit`, `expected_cut` and the three experiments below |
+| `circuit_qiskit.py` | `qaoa_circuit`, `expected_cut`, `optimize_qaoa` and the four experiments below |
 
 ## Conventions
 
@@ -20,18 +20,17 @@ A small learning project: QAOA for the MaxCut problem, with the circuit built ga
 - Mixer: $e^{-i\beta X}$ on every qubit, implemented as `rx(2 * beta)`.
 - Score: $F = \sum_x P(x)\, C(x)$, computed as the dot product of the circuit's probabilities with `cost_diagonal`.
 
-## Results so far
+## Results
 
-Test graph: 4 vertices, edges 12, 23, 34, 41, 13 (a square with one diagonal).
+Test graph: 4 vertices, edges 12, 23, 34, 41, 13 (a square with one diagonal). The brute-force optimum is 4, reached by `0101` and `1010`. The starting state (all qubits in the plus state) gives F = 2.5, which is (number of edges) / 2.
 
-| Quantity | Value |
-|---|---|
-| Brute-force optimum | 4, reached by `0101` and `1010` |
-| Starting state (all qubits in the plus state) | F = 2.5, which is (number of edges) / 2 |
-| Best p = 1 score on a 50 x 50 grid | F = 3.236 at gamma = 0.577, beta = 0.321 |
-| Approximation ratio | 0.809 |
-| Probability of the two optimal bitstrings | 0.125 at the start, about 0.33 at the best point |
-| Chance of at least one optimal sample in 10 shots | about 0.98 |
+| Layers p | Best F | Approximation ratio | Probability of an optimal bitstring | Depth | Two-qubit gates |
+|---|---|---|---|---|---|
+| 1 | 3.2371 | 0.809 | 0.328 | 7 | 5 |
+| 2 | 3.8558 | 0.964 | 0.863 | 13 | 10 |
+| 3 | 3.9957 | 0.999 | 0.996 | 19 | 15 |
+
+"Best F" is the best of 20 random starts of the optimizer (COBYLA, seed 0), not a proven global optimum. Depth and gate counts refer to the circuit before transpilation.
 
 ### Experiment A: circuit against the closed-form result
 
@@ -41,9 +40,9 @@ $$F(\gamma, \beta) = \frac{1 + \sin(4\beta)\,\sin(\gamma)}{2}$$
 
 The circuit was compared with this formula on a 13 x 13 grid of angles, for two graphs: the single edge (2 qubits) and the single edge plus one idle vertex (3 qubits). All 338 comparisons pass with a tolerance of 1e-12; the largest difference is 1.1e-15.
 
-### Experiment B: the 4-vertex graph
+### Experiment B: grid scan for p = 1
 
-A grid scan over gamma in [0, pi] and beta in [0, pi/2] gives the numbers in the table above. A single QAOA layer does not reach the optimum of 4, but it moves probability from poor bitstrings to good ones: cut values 0 and 2 drop to about 0.01 each, the two optimal bitstrings rise to about 0.166 each. The answer of the algorithm is therefore the best sample, not F itself.
+A 50 x 50 grid over gamma in [0, pi] and beta in [0, pi/2] gives F = 3.236 at gamma = 0.577, beta = 0.321. A single layer does not reach the optimum of 4, but it moves probability from poor bitstrings to good ones: cut values 0 and 2 drop to about 0.01 each, the two optimal bitstrings rise from 0.0625 to about 0.166 each. With a total probability of 0.33, ten shots contain at least one optimal sample with a chance of about 0.98. The answer of the algorithm is therefore the best sample, not F itself.
 
 ### Experiment C: transpilation
 
@@ -53,21 +52,38 @@ The best p = 1 circuit, transpiled to the basis `cx, rz, sx, x` (Qiskit 2.6.2, `
 |---|---|---|
 | Original circuit (`h`, `rzz`, `rx`) | 7 | 5 |
 | Basis gates, all-to-all connectivity | 23 | 10 |
+| Basis gates, ring 0-1-2-3-0 | 26 | 13 |
 | Basis gates, line 0-1-2-3 | 39 | 19 |
 
-Each `rzz` becomes two `cx`. On the line, three SWAPs (nine more `cx`) are needed, because a line of four qubits has three neighbouring pairs and the graph has five edges. The transpiled circuit was checked to be equivalent to the original with `Operator.from_circuit(...).equiv(...)`.
+Each `rzz` becomes two `cx`. The extra cost follows how well the graph fits the hardware: on the ring one edge has no neighbouring qubits (one SWAP, three more `cx`), on the line two edges do not (three SWAPs, nine more `cx`). Both transpiled circuits were checked to be equivalent to the original with `Operator.from_circuit(...).equiv(...)`.
 
-Still to do: the same comparison for a ring-shaped coupling map.
+### Experiment D: more layers and an optimizer
+
+A grid scan needs 50^(2p) evaluations, which is 2,500 for p = 1 and more than six million for p = 2. `optimize_qaoa` replaces it with a classical optimizer (COBYLA from SciPy) started from 20 random points. The results are in the table at the top of this section: the approximation ratio rises from 0.81 to 0.999 over three layers, and each layer costs five more two-qubit gates.
 
 ## Expected, observed, reason
 
-**The idle-vertex test.**
+**1. The idle-vertex test.**
 
 - Expected: adding a vertex with no edges does not change the score, so F = 1 at gamma = pi/2, beta = pi/8.
 - Observed: F = 0.5.
 - Reason: Qiskit writes bitstrings right to left (qubit 0 is the rightmost character), while my cost table was built left to right. Each probability was multiplied with the cut value of the reversed bitstring.
 - How it was found: the two-qubit test passed because reversing a two-character string only swaps the two endpoints of the edge. The idle vertex breaks that symmetry. Printing the probabilities per bitstring showed that the two correlated positions were the last two characters, not the first two.
 - Fix: `cost_diagonal` now builds its list in Qiskit's order.
+
+**2. The ring that was deeper than the line.**
+
+- Expected: a ring is better connected than a line, so the transpiled circuit should be shallower.
+- Observed: 13 two-qubit gates as predicted, but depth 53 against 39 for the line, and more single-qubit gates (35 `rz` and 20 `sx` instead of 25 and 12).
+- Reason: I had written the ring's coupling map with each pair in one direction only. Every `cx` needed in the other direction was flipped with extra Hadamards.
+- Fix: listing each pair in both directions gives depth 26, with the single-qubit counts back at 25 and 12.
+
+**3. The optimizer that stopped early.**
+
+- Expected: starting the p = 2 optimization from the p = 1 optimum finds the best two-layer result.
+- Observed: F = 3.457 (ratio 0.864), reported as converged.
+- Reason: a local optimum. From 20 random starts the same optimizer ends at several different values between 3.22 and 3.86.
+- Fix: multi-start, keeping the best result: F = 3.856 (ratio 0.964).
 
 ## How to run
 
@@ -79,16 +95,16 @@ python maxcut_bruteforce.py
 python circuit_qiskit.py
 ```
 
-Developed with Qiskit 2.6.2, which needs Python 3.10 or newer.
+Developed with Qiskit 2.6.2, which needs Python 3.10 or newer. `circuit_qiskit.py` takes about a minute, almost all of it in the 60 optimizer runs of Experiment D.
 
 ## Next steps
 
-1. Ring-shaped coupling map in Experiment C.
-2. `qaoa_circuit` with several layers (lists of gammas and betas).
-3. A classical optimizer loop instead of the grid scan.
-4. Approximation ratio and success probability for p = 1, 2, 3.
-5. Tests in a separate file and CI.
+1. Tests in a separate file and CI.
+2. Estimating F from a finite number of shots instead of exact probabilities.
+3. Experiment C for p = 2 and p = 3.
+4. A constrained problem: balanced graph partitioning as a QUBO with a penalty term.
+5. A classical baseline with my own tensor-network contraction code.
 
 ## AI assistance
 
-I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, and I wrote and debugged the core functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`). Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the transpilation comparison in Experiment C. The first draft of this README was also written by the assistant from my results.
+I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, and I wrote and debugged the functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`, `optimize_qaoa`) and the ring variation of Experiment C. Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the line comparison in Experiment C. This README was drafted by the assistant from my results.
