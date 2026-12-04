@@ -1,3 +1,5 @@
+![tests](https://github.com/Edizhanssy/qaoa-maxcut/actions/workflows/tests.yml/badge.svg)
+
 # QAOA for MaxCut, built from the graph up
 
 A small learning project: QAOA for the MaxCut problem, with the circuit built gate by gate from the edge list in Qiskit and every result checked against a brute-force reference.
