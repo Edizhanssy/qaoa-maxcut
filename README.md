@@ -4,7 +4,7 @@
 
 A small learning project: QAOA for the MaxCut problem, with the circuit built gate by gate from the edge list in Qiskit and every result checked against a brute-force reference.
 
-**Status:** the core is done. QAOA with p = 1, 2, 3 layers, a multi-start optimizer loop, and a transpilation comparison, all on a 4-vertex test graph. Tests in a separate file and CI are next.
+**Status:** the core is done. QAOA with p = 1, 2, 3 layers, a multi-start optimizer loop, and a transpilation comparison, all on a 4-vertex test graph. A pytest suite of 35 tests runs on every push and pull request through GitHub Actions.
 
 ## What is in the repository
 
@@ -12,6 +12,9 @@ A small learning project: QAOA for the MaxCut problem, with the circuit built ga
 |---|---|
 | `maxcut_bruteforce.py` | `cut_value`, `brute_force`, `cost_diagonal`: the classical reference |
 | `circuit_qiskit.py` | `qaoa_circuit`, `expected_cut`, `optimize_qaoa` and the four experiments below |
+| `tests/` | pytest suite: 13 tests for the classical reference, 22 for the circuit, the optimizer and the transpilation |
+| `.github/workflows/tests.yml` | CI: installs `requirements.txt` and runs the tests on every push and pull request |
+| `requirements.txt` | pinned package versions |
 
 ## Conventions
 
@@ -87,26 +90,42 @@ A grid scan needs 50^(2p) evaluations, which is 2,500 for p = 1 and more than si
 - Reason: a local optimum. From 20 random starts the same optimizer ends at several different values between 3.22 and 3.86.
 - Fix: multi-start, keeping the best result: F = 3.856 (ratio 0.964).
 
+**4. The first CI run was red.**
+
+- Expected: the tests pass on my machine, so they pass in CI.
+- Observed: `ImportError: cannot import name 'optimize_qaoa'` in the CI log.
+- Reason: I had pushed the new tests but not the code they test. CI only sees what is in the repository, not what is on my disk.
+- Fix: committing and pushing `circuit_qiskit.py`; the next run was green.
+- Also learned: a workflow file outside `.github/workflows/` is silently ignored. My first push had it one folder too high, so nothing ran at all.
+
 ## How to run
 
 ```
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install qiskit
+python -m pip install -r requirements.txt
 python maxcut_bruteforce.py
 python circuit_qiskit.py
 ```
 
 Developed with Qiskit 2.6.2, which needs Python 3.10 or newer. `circuit_qiskit.py` takes about a minute, almost all of it in the 60 optimizer runs of Experiment D.
 
+To run the tests:
+
+```
+python -m pip install pytest
+python -m pytest
+```
+
+The 35 tests take a few seconds. CI runs the same two commands on Python 3.12.
+
 ## Next steps
 
-1. Tests in a separate file and CI.
-2. Estimating F from a finite number of shots instead of exact probabilities.
-3. Experiment C for p = 2 and p = 3.
-4. A constrained problem: balanced graph partitioning as a QUBO with a penalty term.
-5. A classical baseline with my own tensor-network contraction code.
+1. Estimating F from a finite number of shots instead of exact probabilities.
+2. Experiment C for p = 2 and p = 3.
+3. A constrained problem: balanced graph partitioning as a QUBO with a penalty term.
+4. A classical baseline with my own tensor-network contraction code.
 
 ## AI assistance
 
-I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, and I wrote and debugged the functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`, `optimize_qaoa`) and the ring variation of Experiment C. Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the line comparison in Experiment C. This README was drafted by the assistant from my results.
+I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, and I wrote and debugged the functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`, `optimize_qaoa`) and the ring variation of Experiment C. Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the line comparison in Experiment C. The test suite in `tests/` and the CI workflow were written by the assistant; I ran them and fixed the two problems of the first runs (the workflow file in the wrong folder and code that was not pushed). This README was drafted by the assistant from my results.
