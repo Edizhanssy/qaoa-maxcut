@@ -5,7 +5,7 @@ def cut_value(x, edges):
         zi = 1 - 2 * int(x[i-1])
         zj = 1 - 2 * int(x[j-1])
         z = zi * zj
-        c += (1 - z) // 2.0
+        c += (1 - z) // 2
     return c
 
 
@@ -33,19 +33,20 @@ def cost_diagonal(n, edges):
         cut_values.append(c)
     return cut_values
 
-#x = "0101"
-edges = [(1,2), (2,3), (3,4), (4,1), (1,3)]
-#c = cut_value(x, edges)
+if __name__ == "__main__":
+    #x = "0101"
+    edges = [(1,2), (2,3), (3,4), (4,1), (1,3)]
+    #c = cut_value(x, edges)
 
-assert cut_value("0001", edges) == 2, cut_value("0001", edges)
-assert cut_value("0101", edges) == 4, cut_value("0101", edges)
+    assert cut_value("0001", edges) == 2, cut_value("0001", edges)
+    assert cut_value("0101", edges) == 4, cut_value("0101", edges)
 
-n = 4
-assert brute_force(n, edges) == (4, ['0101', '1010'])
-assert brute_force(3, [(1, 2), (1, 3), (2, 3)]) == (2, ['001', '010', '011', '100', '101', '110'])
+    n = 4
+    assert brute_force(n, edges) == (4, ['0101', '1010'])
+    assert brute_force(3, [(1, 2), (1, 3), (2, 3)]) == (2, ['001', '010', '011', '100', '101', '110'])
 
-d = cost_diagonal(4, edges)
-print(sum(d) / len(d))
+    d = cost_diagonal(4, edges)
+    print(sum(d) / len(d))
 
 
 

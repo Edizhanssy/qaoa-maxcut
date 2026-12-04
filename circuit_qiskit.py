@@ -27,49 +27,64 @@ def expected_cut(n, edges, gamma, beta):
 def formula(gamma, beta):
     return (1 + sin(4 * beta) * sin(gamma)) / 2
 
-worst = 0.0
-for gamma in np.linspace(-pi, pi, 13):
-    for beta in np.linspace(-pi / 2, pi / 2, 13):
-        for n in (2, 3):
-            diff = abs(expected_cut(n, [(1, 2)], gamma, beta) - formula(gamma, beta))
-            assert diff < 1e-12, (n, gamma, beta, diff)
-            worst = max(worst, diff)
 
-print("The biggest difference =", worst)
+if __name__ == "__main__":
 
-edges4 = [(1, 2), (2, 3), (3, 4), (4, 1), (1, 3)]
+    worst = 0.0
+    for gamma in np.linspace(-pi, pi, 13):
+        for beta in np.linspace(-pi / 2, pi / 2, 13):
+            for n in (2, 3):
+                diff = abs(expected_cut(n, [(1, 2)], gamma, beta) - formula(gamma, beta))
+                assert diff < 1e-12, (n, gamma, beta, diff)
+                worst = max(worst, diff)
 
-print("F(0, 0) =", expected_cut(4, edges4, 0, 0))
+    print("The biggest difference =", worst)
 
-best_f, best_gamma, best_beta = 0.0, 0.0, 0.0
-for gamma in np.linspace(0, pi, 50):
-    for beta in np.linspace(0, pi / 2, 50):
-        f = expected_cut(4, edges4, gamma, beta)
-        if f > best_f:
-            best_f, best_gamma, best_beta = f, gamma, beta
+    edges4 = [(1, 2), (2, 3), (3, 4), (4, 1), (1, 3)]
 
-print("best F =", best_f)
-print("gamma =", best_gamma, "beta =", best_beta)
-print("ratio F/4 =", best_f / 4)
+    print("F(0, 0) =", expected_cut(4, edges4, 0, 0))
 
-qc4 = qaoa_circuit(4, edges4, best_gamma, best_beta)
-d = Statevector(qc4).probabilities_dict()
-print({str(k): round(float(v), 3) for k, v in d.items()})
+    best_f, best_gamma, best_beta = 0.0, 0.0, 0.0
+    for gamma in np.linspace(0, pi, 50):
+        for beta in np.linspace(0, pi / 2, 50):
+            f = expected_cut(4, edges4, gamma, beta)
+            if f > best_f:
+                best_f, best_gamma, best_beta = f, gamma, beta
 
-counts = Statevector(qc4).sample_counts(10)
-print({str(k): int(v) for k, v in counts.items()})
+    print("best F =", best_f)
+    print("gamma =", best_gamma, "beta =", best_beta)
+    print("ratio F/4 =", best_f / 4)
 
-basis = ["cx", "rz", "sx", "x"]
-line = [[0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2]]
+    qc4 = qaoa_circuit(4, edges4, best_gamma, best_beta)
+    d = Statevector(qc4).probabilities_dict()
+    print({str(k): round(float(v), 3) for k, v in d.items()})
 
-qc4 = qaoa_circuit(4, edges4, best_gamma, best_beta)
+    counts = Statevector(qc4).sample_counts(10)
+    print({str(k): int(v) for k, v in counts.items()})
 
-full = transpile(qc4, basis_gates=basis, optimization_level=1, seed_transpiler=1)
-on_line = transpile(qc4, basis_gates=basis, coupling_map=line, optimization_level=1, seed_transpiler=1)
+    basis = ["cx", "rz", "sx", "x"]
+    line = [[0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2]]
 
-for name, circ in [("original", qc4), ("all-to-all", full), ("line", on_line)]:
-    print(name, "| depth:", circ.depth(), "| two-qubit gates:", circ.num_nonlocal_gates(), "|", dict(circ.count_ops()))
+    #qc4 = qaoa_circuit(4, edges4, best_gamma, best_beta)
 
-print("line circuit equivalent to original:", Operator.from_circuit(on_line).equiv(Operator(qc4)))
+    full = transpile(qc4, basis_gates=basis, optimization_level=1, seed_transpiler=1)
+    on_line = transpile(qc4, basis_gates=basis, coupling_map=line, optimization_level=1, seed_transpiler=1)
+
+    for name, circ in [("original", qc4), ("all-to-all", full), ("line", on_line)]:
+        print(name, "| depth:", circ.depth(), "| two-qubit gates:", circ.num_nonlocal_gates(), "|", dict(circ.count_ops()))
+
+    print("line circuit equivalent to original:", Operator.from_circuit(on_line).equiv(Operator(qc4)))
+
+    # edges of the ring
+    ring = [[0, 1], [1, 0], [1, 2], [2, 1], [2, 3], [3, 2], [3, 0], [0, 3]]
+
+    on_ring = transpile(qc4, basis_gates=basis, coupling_map=ring, optimization_level=1, seed_transpiler=1)
+
+    for name, circ in [("original", qc4), ("ring", on_ring)]:
+        print(name, "| depth:", circ.depth(), "| two-qubit gates:", circ.num_nonlocal_gates(), "|", dict(circ.count_ops()))
+
+    print("ring circuit equivalent to original:", Operator.from_circuit(on_ring).equiv(Operator(qc4)))
+
+
 
 
