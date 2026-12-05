@@ -2,9 +2,12 @@
 
 # QAOA for MaxCut, built from the graph up
 
-A small learning project in two parts. Part one is QAOA for the MaxCut problem, with the circuit built gate by gate from the edge list in Qiskit and every result checked against a brute-force reference. Part two adds a constraint: balanced graph partitioning, written as a QUBO with a penalty term and solved with the same machinery.
+A small learning project in two parts. Part one is QAOA for the MaxCut problem, with the circuit built gate by gate from the edge list in Qiskit and every result checked against a brute-force reference. 
+Part two adds a constraint: balanced graph partitioning, written as a QUBO with a penalty term and solved with the same machinery.
 
-**Status:** both parts are done. MaxCut: QAOA with p = 1, 2, 3 layers, a multi-start optimizer loop, and a transpilation comparison on a 4-vertex test graph. Partitioning: the penalty formulation, its circuit, and four experiments on a 4-vertex and a 6-vertex graph. A pytest suite of 139 tests runs on every push and pull request through GitHub Actions.
+MaxCut: QAOA with p = 1, 2, 3 layers, a multi-start optimizer loop, and a transpilation comparison on a 4-vertex test graph. 
+Partitioning: the penalty formulation, its circuit, and four experiments on a 4-vertex and a 6-vertex graph. 
+A pytest suite of 139 tests runs through GitHub Actions.
 
 ## What is in the repository
 
@@ -31,7 +34,8 @@ A small learning project in two parts. Part one is QAOA for the MaxCut problem, 
 
 ## MaxCut results
 
-Test graph: 4 vertices, edges 12, 23, 34, 41, 13 (a square with one diagonal). The brute-force optimum is 4, reached by `0101` and `1010`. The starting state (all qubits in the plus state) gives F = 2.5, which is (number of edges) / 2.
+Test graph: 4 vertices, edges 12, 23, 34, 41, 13 (a square with one diagonal). The brute-force optimum is 4, reached by `0101` and `1010`. 
+The starting state (all qubits in the plus state) gives F = 2.5, which is (number of edges) / 2.
 
 | Layers p | Best F | Approximation ratio | Probability of an optimal bitstring | Depth | Two-qubit gates |
 |---|---|---|---|---|---|
@@ -43,15 +47,19 @@ Test graph: 4 vertices, edges 12, 23, 34, 41, 13 (a square with one diagonal). T
 
 ### Experiment A: circuit against the closed-form result
 
-For a single edge the p = 1 score can be derived by hand. After the cost layer and the mixer, the amplitude of `01` is $\frac{1}{2}\left(\cos 2\beta\, e^{-i\gamma} - i \sin 2\beta\right)$, which gives
+For a single edge the p = 1 score can be derived by hand. After the cost layer and the mixer, 
+the amplitude of `01` is $\frac{1}{2}\left(\cos 2\beta\, e^{-i\gamma} - i \sin 2\beta\right)$, which gives
 
 $$F(\gamma, \beta) = \frac{1 + \sin(4\beta)\,\sin(\gamma)}{2}$$
 
-The circuit was compared with this formula on a 13 x 13 grid of angles, for two graphs: the single edge (2 qubits) and the single edge plus one idle vertex (3 qubits). All 338 comparisons pass with a tolerance of 1e-12; the largest difference is 1.1e-15.
+The circuit was compared with this formula on a 13 x 13 grid of angles, for two graphs: the single edge (2 qubits) and the single edge plus one idle vertex (3 qubits). 
+All 338 comparisons pass with a tolerance of 1e-12; the largest difference is 1.1e-15.
 
 ### Experiment B: grid scan for p = 1
 
-A 50 x 50 grid over gamma in [0, pi] and beta in [0, pi/2] gives F = 3.236 at gamma = 0.577, beta = 0.321. A single layer does not reach the optimum of 4, but it moves probability from poor bitstrings to good ones: cut values 0 and 2 drop to about 0.01 each, the two optimal bitstrings rise from 0.0625 to about 0.166 each. With a total probability of 0.33, ten shots contain at least one optimal sample with a chance of about 0.98. The answer of the algorithm is therefore the best sample, not F itself.
+A 50 x 50 grid over gamma in [0, pi] and beta in [0, pi/2] gives F = 3.236 at gamma = 0.577, beta = 0.321. A single layer does not reach the optimum of 4, 
+but it moves probability from poor bitstrings to good ones: cut values 0 and 2 drop to about 0.01 each, the two optimal bitstrings rise from 0.0625 to about 0.166 each. 
+With a total probability of 0.33, ten shots contain at least one optimal sample with a chance of about 0.98. The answer of the algorithm is therefore the best sample, not F itself.
 
 ### Experiment C: transpilation
 
@@ -64,19 +72,25 @@ The best p = 1 circuit, transpiled to the basis `cx, rz, sx, x` (Qiskit 2.6.2, `
 | Basis gates, ring 0-1-2-3-0 | 26 | 13 |
 | Basis gates, line 0-1-2-3 | 39 | 19 |
 
-Each `rzz` becomes two `cx`. The extra cost follows how well the graph fits the hardware: on the ring one edge has no neighbouring qubits (one SWAP, three more `cx`), on the line two edges do not (three SWAPs, nine more `cx`). Both transpiled circuits were checked to be equivalent to the original with `Operator.from_circuit(...).equiv(...)`.
+Each `rzz` becomes two `cx`. The extra cost follows how well the graph fits the hardware: on the ring one edge has no neighbouring qubits (one SWAP, three more `cx`), 
+on the line two edges do not (three SWAPs, nine more `cx`). Both transpiled circuits were checked to be equivalent to the original with `Operator.from_circuit(...).equiv(...)`.
 
 ### Experiment D: more layers and an optimizer
 
-A grid scan needs 50^(2p) evaluations, which is 2,500 for p = 1 and more than six million for p = 2. `optimize_qaoa` replaces it with a classical optimizer (COBYLA from SciPy) started from 20 random points. The results are in the table at the top of this section: the approximation ratio rises from 0.81 to 0.999 over three layers, and each layer costs five more two-qubit gates.
+A grid scan needs **50^(2p)** evaluations, which is 2,500 for p = 1 and more than six million for p = 2. `optimize_qaoa` replaces it with a classical optimizer (COBYLA from SciPy) 
+started from 20 random points. The results are in the table at the top of this section: the approximation ratio rises from 0.81 to 0.999 over three layers, 
+and each layer costs five more two-qubit gates.
 
 ## Balanced graph partitioning
 
 ### The problem
 
-Splitting a mesh over two MPI ranks is a graph problem. Every vertex goes to rank 0 or rank 1 (one bit per vertex), every edge between the two ranks is communication, and both ranks should get the same number of vertices. The cut is therefore *minimised* now, under the constraint $\sum_i x_i = n/2$. Without the constraint the answer is useless: `0000` has cut 0 because everything sits on one rank.
+Splitting a mesh over two MPI ranks is a graph problem. Every vertex goes to rank 0 or rank 1 (one bit per vertex), every edge between the two ranks is communication, 
+and both ranks should get the same number of vertices. The cut is therefore *minimized* now, under the constraint $\sum_i x_i = n/2$. 
+Without the constraint the answer is useless: `0000` has cut 0 because everything sits on one rank.
 
-Real meshes are partitioned with tools such as METIS, and nobody would use QAOA for that. I chose the problem because it is the smallest example of a constraint, and one I can explain from my own HPC work.
+Real meshes are partitioned with tools such as METIS, and nobody would use QAOA for that. I chose the problem because it is the smallest example of a constraint, 
+and one I can explain from my own HPC work.
 
 ### From the constraint to a penalty
 
@@ -88,18 +102,21 @@ The square makes too few and too many ones equally expensive; $d$ itself would r
 
 $$d^2 = \frac{n}{4} + \frac{1}{2}\sum_{i<j} z_i z_j$$
 
-The sum runs over **all** pairs of vertices, not only over the edges: the penalty couples every qubit with every other one. Together with the cut term, each pair gets one `rzz` in the cost layer:
+The sum runs over **all** pairs of vertices, not only over the edges: the penalty couples every qubit with every other one. 
+Together with the cut term, each pair gets one `rzz` in the cost layer:
 
 | Pair | Coefficient of $z_i z_j$ | Gate |
 |---|---|---|
 | Edge | $(P - 1)/2$ | `rzz(gamma * (P - 1))` |
 | No edge | $P/2$ | `rzz(gamma * P)` |
 
-For $P = 0$ this is the MaxCut circuit again. That these gates implement $f$ is not taken on trust: a test compares the cost layer with the diagonal matrix of the phases $e^{-i\gamma f(x)}$ using `Operator.equiv`, for five combinations of graph, weight and angle.
+For $P = 0$ this is the MaxCut circuit again. That these gates implement $f$ is not taken on trust: 
+a test compares the cost layer with the diagonal matrix of the phases $e^{-i\gamma f(x)}$ using `Operator.equiv`, for five combinations of graph, weight and angle.
 
 ### How large must P be?
 
-On the 4-vertex graph the best feasible bitstrings (`0011`, `0110`, `1001`, `1100`) have cut 3. Moving one vertex to the other rank can lower the cut to 2 (`0100`) at a penalty of $P$, so the infeasible bitstring loses only if $2 + P > 3$, that is $P > 1$. Brute force over all 16 bitstrings confirms the threshold:
+On the 4-vertex graph the best feasible bitstrings (`0011`, `0110`, `1001`, `1100`) have cut 3. Moving one vertex to the other rank can lower the cut to 2 (`0100`) at a penalty of $P$, 
+so the infeasible bitstring loses only if $2 + P > 3$, that is $P > 1$. Brute force over all 16 bitstrings confirms the threshold:
 
 | P | Lowest cost | Reached by |
 |---|---|---|
@@ -112,9 +129,11 @@ On the 4-vertex graph the best feasible bitstrings (`0011`, `0110`, `1001`, `110
 - 4 vertices: the square with one diagonal from part one. Balanced minimum cut 3, reached by 4 of 16 bitstrings.
 - 6 vertices: two triangles joined by one edge (3-4). Balanced minimum cut 1 (cut only the bridge), reached by 2 of 64 bitstrings, `000111` and `111000`.
 
-Two probabilities are reported. P(feasible) is the probability that a sample satisfies the constraint, P(optimal) the probability that it is one of the best feasible bitstrings. All optimizer results are the best of 20 random starts (COBYLA, seed 0), not proven optima.
+Two probabilities are reported. P(feasible) is the probability that a sample satisfies the constraint, P(optimal) the probability that it is one of the best feasible bitstrings. 
+All optimizer results are the best of 20 random starts (COBYLA, seed 0), not proven optima.
 
-The numbers below are from my machine (macOS, Python 3.14). The same code and seed on Linux gave the same values to four digits, except for the rows with P = 5 and P = 20 in Experiment F and the warm start in Experiment H, which differ slightly (for example F = 4.4187 instead of 4.3986 for P = 20).
+The numbers below are from my machine (macOS, Python 3.14). The same code and seed on Linux gave the same values to four digits, 
+except for the rows with P = 5 and P = 20 in Experiment F and the warm start in Experiment H, which differ slightly (for example F = 4.4187 instead of 4.3986 for P = 20).
 
 ### Experiment E: layers on 4 vertices (P = 2)
 
@@ -124,7 +143,8 @@ The numbers below are from my machine (macOS, Python 3.14). The same code and se
 | 2 | 3.0000 | 1.0000 | 1.0000 | 12 | 12 |
 | 3 | 3.0000 | 1.0000 | 1.0000 | 17 | 18 |
 
-Two layers solve this instance exactly. F equals the brute-force minimum of 3, and since no bitstring costs less than 3, all probability must sit on the four optimal bitstrings. A test checks this at fixed angles (gammas 3pi/2 and pi/2, betas -pi/8 and 5pi/8), where F = 3 and P(optimal) = 1 up to rounding.
+Two layers solve this instance exactly. F equals the brute-force minimum of 3, and since no bitstring costs less than 3, all probability must sit on the four optimal bitstrings. 
+A test checks this at fixed angles (gammas 3pi/2 and pi/2, betas -pi/8 and 5pi/8), where F = 3 and P(optimal) = 1 up to rounding.
 
 ### Experiment F: the penalty weight (2 layers)
 
@@ -138,9 +158,11 @@ Two layers solve this instance exactly. F equals the brute-force minimum of 3, a
 | 6 vertices | 5 | 3.3149 | 0.9235 | 0.5499 |
 | 6 vertices | 20 | 4.3986 | 0.9714 | 0.4537 |
 
-- Below the threshold (4 vertices, P = 0.5) the algorithm works well and solves the wrong problem: F = 2.08 is close to the unconstrained minimum of 2, and 98 % of the probability is on infeasible bitstrings.
+- Below the threshold (4 vertices, P = 0.5) the algorithm works well and solves the wrong problem: F = 2.08 is close to the unconstrained minimum of 2, 
+and 98 % of the probability is on infeasible bitstrings.
 - At the threshold (P = 1) the probability is split evenly between the feasible optima and the infeasible bitstrings tied with them.
-- Far above the threshold (6 vertices, where it is 1/9) the constraint is satisfied more often and the problem is solved less often: from P = 0.5 to P = 20, P(feasible) rises from 0.88 to 0.97 while P(optimal) falls from 0.85 to 0.45.
+- Far above the threshold (6 vertices, where it is 1/9) the constraint is satisfied more often and the problem is solved less often: from P = 0.5 to P = 20, 
+P(feasible) rises from 0.88 to 0.97 while P(optimal) falls from 0.85 to 0.45.
 
 The weight has to be above the threshold, but not far above it.
 
@@ -155,7 +177,9 @@ One layer of each circuit, transpiled with the settings of Experiment C. Each ce
 | 6 vertices, MaxCut | 6 / 7 | 20 / 14 | 28 / 20 | 28 / 20 |
 | 6 vertices, partitioning | 11 / 15 | 35 / 30 | 64 / 55 | 72 / 57 |
 
-The cost layer has one gate per pair, n(n-1)/2, instead of one per edge: 6 instead of 5 on 4 vertices, 15 instead of 7 on 6 vertices. On a line of 6 qubits this becomes 57 two-qubit gates against 20. The penalty turns a sparse problem into a fully connected one, and limited connectivity makes that expensive. All twelve transpiled circuits were checked to be equivalent to their originals.
+The cost layer has one gate per pair, n(n-1)/2, instead of one per edge: 6 instead of 5 on 4 vertices, 15 instead of 7 on 6 vertices. 
+On a line of 6 qubits this becomes 57 two-qubit gates against 20. The penalty turns a sparse problem into a fully connected one, and limited connectivity makes that expensive. 
+All twelve transpiled circuits were checked to be equivalent to their originals.
 
 ### Experiment H: layers on 6 vertices (P = 2)
 
@@ -166,7 +190,8 @@ The cost layer has one gate per pair, n(n-1)/2, instead of one per edge: 6 inste
 | 3 | 20 random | 2.3189 | 0.9233 | 0.7081 | 25 | 45 |
 | 3 | warm start | 1.6768 | 0.9042 | 0.8715 | 25 | 45 |
 
-With two layers a sample is one of the 2 optimal bitstrings out of 64 with probability 0.83; in the starting state it is 0.03. The third row is worse than the second, which cannot be a property of the circuit (record 9).
+With two layers a sample is one of the 2 optimal bitstrings out of 64 with probability 0.83; in the starting state it is 0.03. 
+The third row is worse than the second, which cannot be a property of the circuit (record 9).
 
 ## Expected, observed, reason
 
@@ -254,7 +279,8 @@ python graph_partition.py
 python partition_qiskit.py
 ```
 
-Developed with Qiskit 2.6.2, which needs Python 3.10 or newer. `circuit_qiskit.py` takes about a minute, almost all of it in the 60 optimizer runs of Experiment D. `partition_qiskit.py` takes about a minute as well (67 s on my machine), most of it in the 6-vertex optimizations.
+Developed with Qiskit 2.6.2, which needs Python 3.10 or newer. `circuit_qiskit.py` takes about a minute, almost all of it in the 60 optimizer runs of Experiment D. 
+`partition_qiskit.py` takes about a minute as well (67 s on my machine), most of it in the 6-vertex optimizations.
 
 To run the tests:
 
@@ -275,8 +301,16 @@ The 139 tests take a few seconds. CI runs the same two commands on Python 3.12.
 
 ## AI assistance
 
-I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, and I wrote and debugged the functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`, `optimize_qaoa`) and the ring variation of Experiment C. Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the line comparison in Experiment C. The test suite in `tests/` and the CI workflow were written by the assistant; I ran them and fixed the two problems of the first runs (the workflow file in the wrong folder and code that was not pushed).
+I worked through this project step by step with an AI assistant (Claude) in a question-and-answer format: it explained the concepts and asked questions, 
+and I wrote and debugged the functions (`cut_value`, `brute_force`, `cost_diagonal`, `qaoa_circuit`, `expected_cut`, `optimize_qaoa`) and the ring variation of Experiment C. 
+Three experiment blocks were written by the assistant and run by me: the formula sweep in Experiment A, the grid scan in Experiment B and the line comparison in Experiment C. 
+The test suite in `tests/` and the CI workflow were written by the assistant.
 
-Part two (graph partitioning) followed the same format, with more direct help. I wrote the functions in `graph_partition.py` and `partition_qiskit.py` and derived the two-vertex case of the penalty in spin variables. The assistant gave me the general spin form and the rule for the gate angles. It also ran each version of my code and reported the outputs; the failing cases in records 5 to 8 were found that way. When I was stuck it gave several fixes directly, among them the list restart in `balanced_min_cut`, the single call of the cost layer per layer, the comparison direction in `optimize_partition` and the bitstring reversal in `optimal_probability`. The block with Experiments E to H and the two test files for part two were written by the assistant and run by me.
+Part two (graph partitioning) followed the same format, with more direct help. 
+I wrote the functions in `graph_partition.py` and `partition_qiskit.py` and derived the two-vertex case of the penalty in spin variables.
+The assistant gave me the general spin form and the rule for the gate angles. It also ran each version of my code and reported the outputs; 
+the failing cases in records 5 to 8 were found that way. When I was stuck it gave several fixes directly, among them the list restart in `balanced_min_cut`, 
+the single call of the cost layer per layer, the comparison direction in `optimize_partition` and the bitstring reversal in `optimal_probability`. 
+The block with Experiments E to H and the two test files for part two were written by the assistant and run by me.
 
-This README was drafted by the assistant from my results.
+This README was written with the assistance of the AI assistant.
